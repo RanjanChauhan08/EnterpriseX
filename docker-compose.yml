@@ -1,0 +1,97 @@
+# EnterpriseX local stack:  docker compose up --build   (or double-click start.cmd on Windows)
+# Web http://localhost:3300 | API http://localhost:4300 | sandbox http://localhost:8330
+# The defaults below are LOCAL DEMO values only; override them in .env for anything else.
+name: enterprisex
+
+x-api-env: &api-env
+  NODE_ENV: development
+  APP_ENV: local
+  DATABASE_URL: postgres://enterprisex:enterprisex@db:5432/enterprisex
+  REDIS_URL: redis://redis:6379/0
+  JOB_BACKEND: bullmq
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-demo-jwt-secret-change-me-0123456789}
+  SERVICE_TOKEN_SECRET: ${SERVICE_TOKEN_SECRET:-local-demo-service-secret-change-me-012345}
+  FINANCE_URL: http://finance:8000
+  AI_URL: http://ai:8100
+  SANDBOX_URL: http://sandbox:8300
+  SANDBOX_API_KEY: ${SANDBOX_API_KEY:-local-demo-sandbox-key-change-me-0123456789}
+  VENDOR_WEBHOOK_SECRET: ${VENDOR_WEBHOOK_SECRET:-local-demo-vendor-webhook-secret-0123456}
+  PUBLIC_API_URL: http://api:4000
+  MFA_DEV_ECHO: "true"
+  FAULT_INJECTION: "true"
+
+x-svc-env: &svc-env
+  SERVICE_TOKEN_SECRET: ${SERVICE_TOKEN_SECRET:-local-demo-service-secret-change-me-012345}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: enterprisex, POSTGRES_PASSWORD: enterprisex, POSTGRES_DB: enterprisex }
+    volumes: [db-data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U enterprisex"], interval: 5s, retries: 10 }
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 10 }
+
+  finance:
+    build: ./services/finance
+    environment: *svc-env
+    ports: ["127.0.0.1:8200:8000"]
+
+  ai:
+    build: ./services/ai
+    environment:
+      <<: *svc-env
+      AI_PROVIDER: ${AI_PROVIDER:-mock}   # set openai_compatible + AI_BASE_URL/AI_API_KEY/AI_MODEL to use a real model
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+
+  sandbox:
+    build: ./services/sandbox
+    environment:
+      SANDBOX_API_KEY: ${SANDBOX_API_KEY:-local-demo-sandbox-key-change-me-0123456789}
+      VENDOR_WEBHOOK_SECRET: ${VENDOR_WEBHOOK_SECRET:-local-demo-vendor-webhook-secret-0123456}
+      ALLOWED_WEBHOOK_PREFIXES: http://api:4000
+    ports: ["127.0.0.1:8330:8300"]
+
+  migrate:
+    build: ./apps/api
+    command: ["sh", "-c", "node dist/db/migrate-cli.js && node dist/db/seed.js"]
+    environment: *api-env
+    depends_on: { db: { condition: service_healthy } }
+    restart: "no"
+
+  api:
+    build: ./apps/api
+    environment: *api-env
+    ports: ["127.0.0.1:4300:4000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      finance: { condition: service_started }
+      ai: { condition: service_started }
+    restart: unless-stopped
+
+  worker:
+    build: ./apps/api
+    command: ["node", "dist/worker.js"]
+    environment: *api-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    environment:
+      API_URL: http://api:4000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-demo-jwt-secret-change-me-0123456789}
+      SHOW_DEMO_ACCOUNTS: "true"
+    ports: ["127.0.0.1:3300:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  db-data:

@@ -1,0 +1,11 @@
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+/apps/api/dist/
+.env
+*.log

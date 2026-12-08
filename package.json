@@ -1,0 +1,12 @@
+{
+  "name": "enterprisex",
+  "private": true,
+  "description": "Convenience scripts. Each app keeps its own dependencies and lockfile.",
+  "scripts": {
+    "install:all": "npm --prefix apps/api ci && npm --prefix apps/web ci",
+    "lint": "npm --prefix apps/api run lint && npm --prefix apps/web run lint",
+    "typecheck": "npm --prefix apps/api run typecheck && npm --prefix apps/web run typecheck",
+    "test": "npm --prefix apps/api test && npm --prefix apps/web test",
+    "capstone": "npm --prefix apps/api run capstone"
+  }
+}
