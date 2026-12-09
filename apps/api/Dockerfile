@@ -5,7 +5,7 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --fetch-retries=8 --fetch-retry-mintimeout=5000 --fetch-timeout=180000
 
 FROM deps AS build
 COPY tsconfig.json tsconfig.build.json ./
@@ -18,7 +18,7 @@ WORKDIR /app
 RUN apk add --no-cache tini
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
-COPY --chown=node:node package.json openapi.yaml ./
+COPY --chown=node:node package.json ./
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \

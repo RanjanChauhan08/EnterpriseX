@@ -2,7 +2,7 @@
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --fetch-retries=8 --fetch-retry-mintimeout=5000 --fetch-timeout=180000
 
 FROM deps AS build
 COPY . .

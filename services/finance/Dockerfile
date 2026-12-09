@@ -3,7 +3,7 @@ FROM python:3.13-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app
 COPY requirements.txt ./requirements.txt
-RUN pip install -r requirements.txt
+RUN for i in 1 2 3; do for idx in https://pypi.org/simple https://mirrors.aliyun.com/pypi/simple https://pypi.tuna.tsinghua.edu.cn/simple; do pip install --default-timeout=20 --retries=3 -i $idx -r requirements.txt && break 2; done; sleep 5; done
 COPY app ./app
 RUN useradd --system --uid 10001 engine
 USER engine

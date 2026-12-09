@@ -9,3 +9,4 @@ __pycache__/
 /apps/api/dist/
 .env
 *.log
+services/sandbox/data/
